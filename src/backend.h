@@ -29,6 +29,9 @@ class Backend : public QObject {
     Q_PROPERTY(int generation READ generation NOTIFY documentChanged)
     Q_PROPERTY(bool dirty READ dirty NOTIFY dirtyChanged)
     Q_PROPERTY(bool canSaveForms READ canSaveForms NOTIFY dirtyChanged)
+    Q_PROPERTY(bool passwordRequired READ passwordRequired NOTIFY passwordRequiredChanged)
+    Q_PROPERTY(QString passwordFileName READ passwordFileName NOTIFY passwordRequiredChanged)
+    Q_PROPERTY(QString passwordError READ passwordError NOTIFY passwordErrorChanged)
     Q_PROPERTY(QUrl defaultSaveUrl READ defaultSaveUrl NOTIFY documentChanged)
     Q_PROPERTY(int formsRevision READ formsRevision NOTIFY formsChanged)
     Q_PROPERTY(QString notice READ notice NOTIFY noticeChanged)
@@ -44,6 +47,9 @@ public:
     int generation() const { return m_generation; }
     bool dirty() const { return m_dirty; }
     bool canSaveForms() const;
+    bool passwordRequired() const { return bool(m_pendingDocument); }
+    QString passwordFileName() const;
+    QString passwordError() const { return m_passwordError; }
     QUrl defaultSaveUrl() const;
     int formsRevision() const { return m_formsRevision; }
     QString notice() const { return m_notice; }
@@ -54,6 +60,8 @@ public:
     Q_INVOKABLE QVariant formFieldValue(int index) const;
     Q_INVOKABLE void openPicker();
     Q_INVOKABLE void savePicker();
+    Q_INVOKABLE bool unlockDocument(QString password);
+    Q_INVOKABLE void cancelPasswordRequest();
 
 public slots:
     bool openFile(const QUrl &url);
@@ -70,6 +78,8 @@ signals:
     void documentChanged();
     void currentPageChanged();
     void dirtyChanged();
+    void passwordRequiredChanged();
+    void passwordErrorChanged();
     void formsChanged();
     void noticeChanged();
 
@@ -83,14 +93,20 @@ private:
     void setNotice(const QString &notice);
     void markFormChanged(bool refreshFormValues = false);
     void resetDocument();
+    bool useDocument(const QString &path, std::unique_ptr<Poppler::Document> document);
+    void clearPasswordRequest();
+    void setPasswordError(const QString &error);
 
     PageProvider *m_pageProvider = nullptr;
     FilePicker *m_filePicker = nullptr;
     std::unique_ptr<Poppler::Document> m_document;
+    std::unique_ptr<Poppler::Document> m_pendingDocument;
     std::vector<std::unique_ptr<Poppler::Page>> m_pages;
     std::vector<FormEntry> m_forms;
     std::vector<QSizeF> m_pageSizes;
     QString m_path;
+    QString m_pendingPath;
+    QString m_passwordError;
     QString m_notice;
     int m_currentPage = 0;
     int m_generation = 0;

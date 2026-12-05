@@ -26,6 +26,10 @@ QString Backend::fileName() const {
     return m_path.isEmpty() ? QString() : QFileInfo(m_path).fileName();
 }
 
+QString Backend::passwordFileName() const {
+    return m_pendingPath.isEmpty() ? QString() : QFileInfo(m_pendingPath).fileName();
+}
+
 bool Backend::canSaveForms() const {
     return m_document && m_dirty && m_document->okToFillForm() &&
         m_document->formType() == Poppler::Document::AcroForm;
@@ -121,6 +125,7 @@ QVariant Backend::formFieldValue(int index) const {
 }
 
 bool Backend::openFile(const QUrl &url) {
+    clearPasswordRequest();
     const QString path = url.isLocalFile() ? url.toLocalFile() : url.toString();
     if (!QFileInfo(path).isFile()) {
         setNotice(tr("Can't find %1.").arg(QFileInfo(path).fileName()));
@@ -133,9 +138,56 @@ bool Backend::openFile(const QUrl &url) {
         return false;
     }
     if (document->isLocked()) {
-        setNotice(tr("%1 is password protected.").arg(QFileInfo(path).fileName()));
+        m_pendingDocument = std::move(document);
+        m_pendingPath = QFileInfo(path).absoluteFilePath();
+        setNotice({});
+        emit passwordRequiredChanged();
         return false;
     }
+    return useDocument(path, std::move(document));
+}
+
+bool Backend::unlockDocument(QString password) {
+    if (!m_pendingDocument)
+        return false;
+    QByteArray passwordBytes = password.toLatin1();
+    password.fill(QChar::Null);
+    password.clear();
+    const bool unlocked = m_pendingDocument->unlock(passwordBytes, passwordBytes);
+    std::fill(passwordBytes.begin(), passwordBytes.end(), '\0');
+    passwordBytes.clear();
+    if (!unlocked) {
+        setPasswordError(tr("That password didn't unlock the PDF. Try again."));
+        return false;
+    }
+
+    auto document = std::move(m_pendingDocument);
+    const QString path = m_pendingPath;
+    clearPasswordRequest();
+    return useDocument(path, std::move(document));
+}
+
+void Backend::cancelPasswordRequest() {
+    clearPasswordRequest();
+}
+
+void Backend::clearPasswordRequest() {
+    if (!m_pendingDocument && m_pendingPath.isEmpty() && m_passwordError.isEmpty())
+        return;
+    m_pendingDocument.reset();
+    m_pendingPath.clear();
+    setPasswordError({});
+    emit passwordRequiredChanged();
+}
+
+void Backend::setPasswordError(const QString &error) {
+    if (m_passwordError == error)
+        return;
+    m_passwordError = error;
+    emit passwordErrorChanged();
+}
+
+bool Backend::useDocument(const QString &path, std::unique_ptr<Poppler::Document> document) {
     if (document->numPages() <= 0) {
         setNotice(tr("%1 has no pages.").arg(QFileInfo(path).fileName()));
         return false;
