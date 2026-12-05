@@ -30,17 +30,25 @@ public:
 private:
     void render() {
         QString path;
+        QByteArray password;
         {
             QMutexLocker lock(&m_source->mutex);
             if (m_generation != m_source->generation)
                 return;
             path = m_source->path;
+            password = m_source->password;
         }
 
         // Poppler documents are not reused across render jobs: each job owns
         // one document and page, so page rendering never overlaps form edits.
         auto document = Poppler::Document::load(path);
-        if (!document || document->isLocked() || m_page < 0 || m_page >= document->numPages())
+        if (!document)
+            return;
+        if (document->isLocked() && !password.isEmpty())
+            document->unlock(password, password);
+        password.fill('\0');
+        password.clear();
+        if (document->isLocked() || m_page < 0 || m_page >= document->numPages())
             return;
         document->setRenderHint(Poppler::Document::Antialiasing);
         document->setRenderHint(Poppler::Document::TextAntialiasing);
@@ -73,10 +81,12 @@ PageProvider::~PageProvider() {
     m_pool.waitForDone();
 }
 
-void PageProvider::setDocument(const QString &path, int generation) {
+void PageProvider::setDocument(const QString &path, int generation, const QByteArray &password) {
     QMutexLocker lock(&m_source->mutex);
     m_source->path = path;
     m_source->generation = generation;
+    m_source->password.fill('\0');
+    m_source->password = password;
 }
 
 QQuickImageResponse *PageProvider::requestImageResponse(const QString &id, const QSize &) {

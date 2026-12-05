@@ -93,7 +93,8 @@ private:
     void setNotice(const QString &notice);
     void markFormChanged(bool refreshFormValues = false);
     void resetDocument();
-    bool useDocument(const QString &path, std::unique_ptr<Poppler::Document> document);
+    bool useDocument(const QString &path, std::unique_ptr<Poppler::Document> document,
+                     QByteArray renderPassword = {});
     void clearPasswordRequest();
     void setPasswordError(const QString &error);
 

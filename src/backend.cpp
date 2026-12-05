@@ -6,6 +6,7 @@
 #include <QFileInfo>
 #include <QDir>
 #include <QSaveFile>
+#include <QScopeGuard>
 #include <QUrl>
 
 #include <poppler-form.h>
@@ -151,20 +152,23 @@ bool Backend::unlockDocument(QString password) {
     if (!m_pendingDocument)
         return false;
     QByteArray passwordBytes = password.toLatin1();
+    const auto clearPasswordBytes = qScopeGuard([&] {
+        std::fill(passwordBytes.begin(), passwordBytes.end(), '\0');
+    });
     password.fill(QChar::Null);
     password.clear();
-    const bool unlocked = m_pendingDocument->unlock(passwordBytes, passwordBytes);
-    std::fill(passwordBytes.begin(), passwordBytes.end(), '\0');
-    passwordBytes.clear();
+    m_pendingDocument->unlock(passwordBytes, passwordBytes);
+    const bool unlocked = !m_pendingDocument->isLocked();
     if (!unlocked) {
         setPasswordError(tr("That password didn't unlock the PDF. Try again."));
         return false;
     }
 
+    QByteArray renderPassword = passwordBytes;
     auto document = std::move(m_pendingDocument);
     const QString path = m_pendingPath;
     clearPasswordRequest();
-    return useDocument(path, std::move(document));
+    return useDocument(path, std::move(document), std::move(renderPassword));
 }
 
 void Backend::cancelPasswordRequest() {
@@ -187,7 +191,11 @@ void Backend::setPasswordError(const QString &error) {
     emit passwordErrorChanged();
 }
 
-bool Backend::useDocument(const QString &path, std::unique_ptr<Poppler::Document> document) {
+bool Backend::useDocument(const QString &path, std::unique_ptr<Poppler::Document> document,
+                          QByteArray renderPassword) {
+    const auto clearRenderPassword = qScopeGuard([&] {
+        std::fill(renderPassword.begin(), renderPassword.end(), '\0');
+    });
     if (document->numPages() <= 0) {
         setNotice(tr("%1 has no pages.").arg(QFileInfo(path).fileName()));
         return false;
@@ -223,7 +231,7 @@ bool Backend::useDocument(const QString &path, std::unique_ptr<Poppler::Document
     ++m_generation;
     m_currentPage = 0;
     if (m_pageProvider)
-        m_pageProvider->setDocument(m_path, m_generation);
+        m_pageProvider->setDocument(m_path, m_generation, renderPassword);
     m_dirty = false;
     setNotice({});
     emit documentChanged();
