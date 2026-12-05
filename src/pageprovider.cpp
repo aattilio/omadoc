@@ -1,6 +1,7 @@
 #include "pageprovider.h"
 
 #include <QMutexLocker>
+#include <QScopeGuard>
 #include <QRunnable>
 
 #include <poppler-qt6.h>
@@ -39,6 +40,9 @@ private:
             password = m_source->password;
         }
 
+        const auto clearPassword = qScopeGuard([&] {
+            std::fill(password.begin(), password.end(), char{0});
+        });
         // Poppler documents are not reused across render jobs: each job owns
         // one document and page, so page rendering never overlaps form edits.
         auto document = Poppler::Document::load(path);
@@ -46,8 +50,6 @@ private:
             return;
         if (document->isLocked() && !password.isEmpty())
             document->unlock(password, password);
-        password.fill('\0');
-        password.clear();
         if (document->isLocked() || m_page < 0 || m_page >= document->numPages())
             return;
         document->setRenderHint(Poppler::Document::Antialiasing);
@@ -85,7 +87,7 @@ void PageProvider::setDocument(const QString &path, int generation, const QByteA
     QMutexLocker lock(&m_source->mutex);
     m_source->path = path;
     m_source->generation = generation;
-    m_source->password.fill('\0');
+    m_source->password.fill(char{0});
     m_source->password = password;
 }
 
