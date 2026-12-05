@@ -145,4 +145,59 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+-"; onActivated: window.zoom = Math.max(0.5, window.zoom - 0.1) }
     Shortcut { sequence: "PageDown"; onActivated: pages.positionViewAtIndex(Math.min(backend.pageCount - 1, backend.currentPage + 1), ListView.Beginning) }
     Shortcut { sequence: "PageUp"; onActivated: pages.positionViewAtIndex(Math.max(0, backend.currentPage - 1), ListView.Beginning) }
+
+    Dialog {
+        id: passwordDialog
+        title: qsTr("Password required")
+        modal: true
+        anchors.centerIn: Overlay.overlay
+        width: Math.min(window.width - 40, 440)
+        standardButtons: Dialog.Cancel | Dialog.Ok
+        onOpened: passwordField.forceActiveFocus()
+        onAccepted: {
+            const password = passwordField.text
+            passwordField.clear()
+            backend.unlockDocument(password)
+            if (backend.passwordRequired) {
+                Qt.callLater(() => {
+                    passwordDialog.open()
+                    passwordField.forceActiveFocus()
+                })
+            }
+        }
+        onRejected: backend.cancelPasswordRequest()
+
+        contentItem: ColumnLayout {
+            spacing: 10
+            Label {
+                Layout.fillWidth: true
+                text: qsTr("Enter the password to open %1.").arg(backend.passwordFileName)
+                wrapMode: Text.Wrap
+            }
+            TextField {
+                id: passwordField
+                Layout.fillWidth: true
+                placeholderText: qsTr("PDF password")
+                echoMode: TextInput.Password
+                onAccepted: passwordDialog.accept()
+            }
+            Label {
+                Layout.fillWidth: true
+                visible: backend.passwordError.length > 0
+                text: backend.passwordError
+                color: theme.accent
+                wrapMode: Text.Wrap
+            }
+        }
+    }
+
+    Connections {
+        target: backend
+        function onPasswordRequiredChanged() {
+            if (backend.passwordRequired)
+                passwordDialog.open()
+            else
+                passwordDialog.close()
+        }
+    }
 }
