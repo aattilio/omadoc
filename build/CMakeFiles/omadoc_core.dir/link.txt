@@ -1,0 +1,2 @@
+/usr/bin/ar qc libomadoc_core.a CMakeFiles/omadoc_core.dir/omadoc_core_autogen/mocs_compilation.cpp.o CMakeFiles/omadoc_core.dir/src/backend.cpp.o CMakeFiles/omadoc_core.dir/src/pageprovider.cpp.o CMakeFiles/omadoc_core.dir/src/portalfilepicker.cpp.o CMakeFiles/omadoc_core.dir/src/theme.cpp.o CMakeFiles/omadoc_core.dir/src/translator.cpp.o
+/usr/bin/ranlib libomadoc_core.a

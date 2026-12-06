@@ -1,0 +1,8 @@
+# Hashes of file build rules.
+5a55c35bdca16df6833f610047eae474 CMakeFiles/omadoc_autogen
+5a55c35bdca16df6833f610047eae474 CMakeFiles/omadoc_core_autogen
+5a55c35bdca16df6833f610047eae474 CMakeFiles/omadoc_tests_autogen
+92d18e99aa12c2af6ab7027c7d1bc9f3 omadoc_autogen/UVLADIE3JM/qrc_resources.cpp
+f1ff85fbd1a4beff40ef061af079c6fc omadoc_autogen/timestamp
+3204d128e7027aec4eb1e90f7697bec0 omadoc_core_autogen/timestamp
+1437ed8dac93bce8bf65da8b6deb5148 omadoc_tests_autogen/timestamp

@@ -9,7 +9,7 @@ if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 DBus)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 DBus Test)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(POPPLER REQUIRED IMPORTED_TARGET poppler-qt6)
 pkg_check_modules(FONTCONFIG REQUIRED IMPORTED_TARGET fontconfig)
@@ -25,6 +25,13 @@ target_compile_options(omadoc_core PUBLIC -Wall -Wextra)
 
 add_executable(omadoc src/main.cpp src/resources.qrc)
 target_link_libraries(omadoc PRIVATE omadoc_core)
+
+enable_testing()
+add_executable(omadoc_tests tests/omadoc_tests.cpp)
+target_link_libraries(omadoc_tests PRIVATE omadoc_core Qt6::Test)
+target_compile_definitions(omadoc_tests PRIVATE OMADOC_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+add_test(NAME omadoc_tests COMMAND omadoc_tests)
+set_tests_properties(omadoc_tests PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
 
 include(GNUInstallDirs)
 install(TARGETS omadoc RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})

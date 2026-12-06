@@ -1,0 +1,16 @@
+/home/kairosci/prwork/sync/omadoc/build/CMakeFiles/omadoc_core.dir
+/home/kairosci/prwork/sync/omadoc/build/CMakeFiles/omadoc.dir
+/home/kairosci/prwork/sync/omadoc/build/CMakeFiles/omadoc_tests.dir
+/home/kairosci/prwork/sync/omadoc/build/CMakeFiles/test.dir
+/home/kairosci/prwork/sync/omadoc/build/CMakeFiles/edit_cache.dir
+/home/kairosci/prwork/sync/omadoc/build/CMakeFiles/rebuild_cache.dir
+/home/kairosci/prwork/sync/omadoc/build/CMakeFiles/list_install_components.dir
+/home/kairosci/prwork/sync/omadoc/build/CMakeFiles/install.dir
+/home/kairosci/prwork/sync/omadoc/build/CMakeFiles/install/local.dir
+/home/kairosci/prwork/sync/omadoc/build/CMakeFiles/install/strip.dir
+/home/kairosci/prwork/sync/omadoc/build/CMakeFiles/omadoc_core_autogen_timestamp_deps.dir
+/home/kairosci/prwork/sync/omadoc/build/CMakeFiles/omadoc_core_autogen.dir
+/home/kairosci/prwork/sync/omadoc/build/CMakeFiles/omadoc_autogen_timestamp_deps.dir
+/home/kairosci/prwork/sync/omadoc/build/CMakeFiles/omadoc_autogen.dir
+/home/kairosci/prwork/sync/omadoc/build/CMakeFiles/omadoc_tests_autogen_timestamp_deps.dir
+/home/kairosci/prwork/sync/omadoc/build/CMakeFiles/omadoc_tests_autogen.dir
