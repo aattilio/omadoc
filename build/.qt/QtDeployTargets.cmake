@@ -1,7 +1,0 @@
-set(__QT_DEPLOY_TARGETS "omadoc_core;omadoc;omadoc_tests")
-set(__QT_DEPLOY_TARGET_omadoc_core_FILE "/home/kairosci/prwork/sync/omadoc/build/libomadoc_core.a")
-set(__QT_DEPLOY_TARGET_omadoc_core_TYPE STATIC_LIBRARY)
-set(__QT_DEPLOY_TARGET_omadoc_FILE "/home/kairosci/prwork/sync/omadoc/build/omadoc")
-set(__QT_DEPLOY_TARGET_omadoc_TYPE EXECUTABLE)
-set(__QT_DEPLOY_TARGET_omadoc_tests_FILE "/home/kairosci/prwork/sync/omadoc/build/omadoc_tests")
-set(__QT_DEPLOY_TARGET_omadoc_tests_TYPE EXECUTABLE)
