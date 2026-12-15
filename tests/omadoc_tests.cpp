@@ -20,6 +20,8 @@
 #include "theme.h"
 #include "translator.h"
 
+#include <poppler-qt6.h>
+
 namespace {
 
 // A file picker that never opens a dialog; the tests emit its signals
@@ -105,6 +107,7 @@ private slots:
     void backendMissingFile();
     void backendPasswordFlow();
     void backendSaveCopy();
+    void backendTextSelectionAndMarkup();
     void themeReadsColorsToml();
     void translatorStatics();
     void translatorCatalog();
@@ -219,12 +222,12 @@ void OmadocTests::backendSaveCopy() {
     const QVariantList fields = backend.formFieldsForPage(0);
     QCOMPARE(fields.size(), 1);
     QVERIFY(!backend.dirty());
-    QVERIFY(!backend.canSaveForms());
+    QVERIFY(!backend.canSave());
 
     // Filling it dirties the document and makes a save-as possible.
     backend.setFormText(0, QStringLiteral("Ada"));
     QVERIFY(backend.dirty());
-    QVERIFY(backend.canSaveForms());
+    QVERIFY(backend.canSave());
     QCOMPARE(backend.formFieldValue(0).toString(), QStringLiteral("Ada"));
 
     const QUrl target = QUrl::fromLocalFile(dir.filePath(QStringLiteral("copy.pdf")));
@@ -238,6 +241,103 @@ void OmadocTests::backendSaveCopy() {
 
     // Saving over the original path is refused, so originals stay untouched.
     QVERIFY(!backend.saveCopy(QUrl::fromLocalFile(path)));
+
+    delete pages;
+}
+
+void OmadocTests::backendTextSelectionAndMarkup() {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = writeFile(dir, QStringLiteral("doc.pdf"), buildPdf("Hello Omadoc"));
+    QVERIFY(!path.isEmpty());
+
+    auto *pages = new PageProvider;
+    FakeFilePicker picker;
+    Backend backend(pages, &picker);
+    QVERIFY(backend.openFile(QUrl::fromLocalFile(path)));
+
+    // Text boxes come back top-down: the fixture line sits at PDF y=720 of a
+    // 792-point page, so a top-left origin puts it in the top fifth. A
+    // bottom-left origin would land it above 80%.
+    const QVariantList boxes = backend.textBoxesForPage(0);
+    QVERIFY(boxes.size() >= 2);
+    qreal firstTop = 1.0;
+    qreal lastBottom = 0.0;
+    QRectF firstBox;
+    QRectF secondBox;
+    for (const auto &value : boxes) {
+        const QVariantMap box = value.toMap();
+        const QRectF rect(box.value("x").toReal(), box.value("y").toReal(),
+                          box.value("width").toReal(), box.value("height").toReal());
+        if (!firstBox.isValid())
+            firstBox = rect;
+        else if (!secondBox.isValid())
+            secondBox = rect;
+        firstTop = qMin(firstTop, rect.top());
+        lastBottom = qMax(lastBottom, rect.bottom());
+    }
+    QVERIFY(firstBox.isValid());
+    QVERIFY(secondBox.isValid());
+    QVERIFY(firstTop < 0.2);
+
+    // A drag over the whole line copies the words in reading order, joined
+    // with spaces, and an empty selection copies nothing.
+    const QVariantList line{QVariant(QRectF(0.0, firstTop - 0.01, 1.0, lastBottom - firstTop + 0.02))};
+    QCOMPARE(backend.textInRects(0, line), QStringLiteral("Hello Omadoc"));
+    QVERIFY(backend.textInRects(0, {}).isEmpty());
+
+    // A markup covers the selected words, dirties the document, and a save
+    // becomes possible without any form field in the file.
+    QVERIFY(!backend.dirty());
+    QVERIFY(!backend.canSave());
+    QVERIFY(backend.addMarkup(0, line, QStringLiteral("highlight"), QColor(0xFF, 0x00, 0x00)));
+    QVERIFY(backend.dirty());
+    QVERIFY(backend.canSave());
+    const QVariantList markups = backend.markupsForPage(0);
+    QCOMPARE(markups.size(), 1);
+    const QVariantMap markup = markups.constFirst().toMap();
+    QCOMPARE(markup.value("kind").toString(), QStringLiteral("highlight"));
+    QVERIFY(!markup.value("quads").toList().isEmpty());
+
+    // Unknown kinds and empty page areas mark up nothing.
+    QVERIFY(!backend.addMarkup(0, line, QStringLiteral("circled"), QColor(Qt::red)));
+    QVERIFY(!backend.addMarkup(0, QVariantList{QVariant(QRectF(0.4, 0.6, 0.1, 0.05))},
+                               QStringLiteral("highlight"), QColor(Qt::yellow)));
+
+    // The saved copy carries the annotation. Reopened through the backend,
+    // the markup is listed again with the same geometry.
+    const QUrl target = QUrl::fromLocalFile(dir.filePath(QStringLiteral("marked.pdf")));
+    QVERIFY(backend.saveCopy(target));
+
+    Backend reopened(pages, &picker);
+    QVERIFY(reopened.openFile(target));
+    const QVariantList loaded = reopened.markupsForPage(0);
+    QCOMPARE(loaded.size(), 1);
+    QCOMPARE(loaded.constFirst().toMap().value("kind").toString(), QStringLiteral("highlight"));
+    const QVariantList loadedQuads = loaded.constFirst().toMap().value("quads").toList();
+    QVERIFY(!loadedQuads.isEmpty());
+
+    // Rendering the saved page tints the background gap between the two
+    // marked words, and leaves the vertically mirrored point untouched. This
+    // is what pins Poppler's annotation geometry to the app's top-left
+    // convention: with the conversion flipped, the tint appears at the
+    // mirrored point instead and both checks fail.
+    std::unique_ptr<Poppler::Document> saved(Poppler::Document::load(target.toLocalFile()));
+    QVERIFY(saved);
+    const std::unique_ptr<Poppler::Page> savedPage(saved->page(0));
+    QVERIFY(savedPage);
+    const QImage image = savedPage->renderToImage(150.0, 150.0);
+    QVERIFY(!image.isNull());
+
+    // The middle of the whitespace between the two words: background the
+    // highlight covers, never a glyph of its own.
+    const QPointF gap((firstBox.right() + secondBox.left()) / 2.0, firstBox.center().y());
+    const QPointF tintedPoint(gap.x() * image.width(), gap.y() * image.height());
+    const QPointF mirrored(tintedPoint.x(), image.height() - tintedPoint.y());
+    const QColor tinted = image.pixelColor(tintedPoint.toPoint());
+    const QColor plain = image.pixelColor(mirrored.toPoint());
+    QVERIFY(tinted.value() < 240 || tinted.saturation() > 10);
+    QVERIFY(plain.value() > 240 && plain.saturation() < 10);
 
     delete pages;
 }

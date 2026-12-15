@@ -30,5 +30,8 @@
   "Open PDF": "Open PDF",
   "Fill interactive forms, then save a copy.": "Fill interactive forms, then save a copy.",
   "PDF documents (*.pdf)": "PDF documents (*.pdf)",
-  "Save filled copy": "Save filled copy"
+  "Save filled copy": "Save filled copy",
+  "Copy": "Copy",
+  "Highlight": "Highlight",
+  "Underline": "Underline"
 }
