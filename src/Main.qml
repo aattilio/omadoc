@@ -26,10 +26,15 @@ ApplicationWindow {
     }
 
     function savePicker() {
-        if (!backend.hasDocument || !backend.canSaveForms)
+        if (!backend.hasDocument || !backend.canSave)
             return
         backend.savePicker()
     }
+
+    // The page delegate currently on screen owns the selection, so keyboard
+    // markup actions land where the user is looking.
+    property var activePageView: null
+    readonly property bool textEditing: searchField.activeFocus || passwordDialog.opened
 
     function findInDocument() {
         if (backend.search(searchField.text))
@@ -47,7 +52,7 @@ ApplicationWindow {
             ToolButton { text: qsTr("Open"); onClicked: window.openPicker() }
             ToolButton {
                 text: backend.dirty ? qsTr("Save copy…") : qsTr("Save copy")
-                enabled: backend.canSaveForms
+                enabled: backend.canSave
                 onClicked: window.savePicker()
             }
             Rectangle { Layout.fillHeight: true; Layout.preferredWidth: 1; color: theme.foreground; opacity: 0.25 }
@@ -124,6 +129,10 @@ ApplicationWindow {
 
             delegate: Item {
                 required property int index
+                property PageView pageView: page
+                readonly property bool isCurrent: ListView.isCurrentItem
+                onIsCurrentChanged: if (isCurrent) window.activePageView = pageView
+                Component.onDestruction: if (window.activePageView === pageView) window.activePageView = null
                 width: pages.width
                 height: page.height + 24
 
@@ -145,6 +154,29 @@ ApplicationWindow {
     Shortcut { sequence: "Ctrl+-"; onActivated: window.zoom = Math.max(0.5, window.zoom - 0.1) }
     Shortcut { sequence: "PageDown"; onActivated: pages.positionViewAtIndex(Math.min(backend.pageCount - 1, backend.currentPage + 1), ListView.Beginning) }
     Shortcut { sequence: "PageUp"; onActivated: pages.positionViewAtIndex(Math.max(0, backend.currentPage - 1), ListView.Beginning) }
+
+    // Selection actions live on the visible page; single-letter shortcuts step
+    // aside while a text field has the keyboard.
+    Shortcut {
+        sequence: StandardKey.Copy
+        enabled: window.activePageView && window.activePageView.hasSelection && !window.textEditing
+        onActivated: window.activePageView.copySelection()
+    }
+    Shortcut {
+        sequence: "H"
+        enabled: window.activePageView && window.activePageView.hasSelection && !window.textEditing
+        onActivated: window.activePageView.markupSelection("highlight")
+    }
+    Shortcut {
+        sequence: "U"
+        enabled: window.activePageView && window.activePageView.hasSelection && !window.textEditing
+        onActivated: window.activePageView.markupSelection("underline")
+    }
+    Shortcut {
+        sequence: "Escape"
+        enabled: window.activePageView && window.activePageView.hasSelection
+        onActivated: window.activePageView.clearSelection()
+    }
 
     Dialog {
         id: passwordDialog

@@ -30,5 +30,8 @@
   "Open PDF": "Apri PDF",
   "Fill interactive forms, then save a copy.": "Compila i moduli interattivi e salva una copia.",
   "PDF documents (*.pdf)": "Documenti PDF (*.pdf)",
-  "Save filled copy": "Salva copia compilata"
+  "Save filled copy": "Salva copia compilata",
+  "Copy": "Copia",
+  "Highlight": "Evidenzia",
+  "Underline": "Sottolinea"
 }

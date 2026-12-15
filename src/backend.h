@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QObject>
+#include <QColor>
 #include <QRectF>
 #include <QSizeF>
 #include <QString>
@@ -28,7 +29,8 @@ class Backend : public QObject {
     Q_PROPERTY(int currentPage READ currentPage NOTIFY currentPageChanged)
     Q_PROPERTY(int generation READ generation NOTIFY documentChanged)
     Q_PROPERTY(bool dirty READ dirty NOTIFY dirtyChanged)
-    Q_PROPERTY(bool canSaveForms READ canSaveForms NOTIFY dirtyChanged)
+    Q_PROPERTY(bool canSave READ canSave NOTIFY dirtyChanged)
+    Q_PROPERTY(int markupRevision READ markupRevision NOTIFY markupsChanged)
     Q_PROPERTY(bool passwordRequired READ passwordRequired NOTIFY passwordRequiredChanged)
     Q_PROPERTY(QString passwordFileName READ passwordFileName NOTIFY passwordRequiredChanged)
     Q_PROPERTY(QString passwordError READ passwordError NOTIFY passwordErrorChanged)
@@ -46,7 +48,8 @@ public:
     int currentPage() const { return m_currentPage; }
     int generation() const { return m_generation; }
     bool dirty() const { return m_dirty; }
-    bool canSaveForms() const;
+    bool canSave() const;
+    int markupRevision() const { return m_markupRevision; }
     bool passwordRequired() const { return bool(m_pendingDocument); }
     QString passwordFileName() const;
     QString passwordError() const { return m_passwordError; }
@@ -58,6 +61,12 @@ public:
     Q_INVOKABLE qreal pageHeight(int index) const;
     Q_INVOKABLE QVariantList formFieldsForPage(int page) const;
     Q_INVOKABLE QVariant formFieldValue(int index) const;
+    Q_INVOKABLE QVariantList textBoxesForPage(int page);
+    Q_INVOKABLE QVariantList markupsForPage(int page) const;
+    Q_INVOKABLE QString textInRects(int page, const QVariantList &rects);
+    Q_INVOKABLE bool addMarkup(int page, const QVariantList &rects, const QString &kind,
+                               const QColor &color);
+    Q_INVOKABLE void copyText(const QString &text);
     Q_INVOKABLE void openPicker();
     Q_INVOKABLE void savePicker();
     Q_INVOKABLE bool unlockDocument(QString password);
@@ -81,6 +90,7 @@ signals:
     void passwordRequiredChanged();
     void passwordErrorChanged();
     void formsChanged();
+    void markupsChanged();
     void noticeChanged();
 
 private:
@@ -88,6 +98,27 @@ private:
         int page = -1;
         std::unique_ptr<Poppler::FormField> field;
     };
+
+    // A run of text on a page, kept in normalized page coordinates with the
+    // origin at the top-left, the convention QML draws with.
+    struct TextBoxEntry {
+        QRectF rect;
+        QString text;
+    };
+
+    // A markup annotation the app knows about: either loaded from the file or
+    // added in this session. Quads use the same normalized top-left convention
+    // as the text boxes; the conversion to Poppler's geometry lives in the
+    // two helpers next to addMarkup.
+    struct Markup {
+        int page = -1;
+        QString kind;
+        QColor color;
+        QList<QRectF> quads;
+    };
+
+    const std::vector<TextBoxEntry> &textBoxes(int page);
+    QList<QRectF> markupQuadsForRects(int page, const QVariantList &rects);
 
     bool formField(int index, Poppler::FormField **field);
     void setNotice(const QString &notice);
@@ -105,6 +136,9 @@ private:
     std::vector<std::unique_ptr<Poppler::Page>> m_pages;
     std::vector<FormEntry> m_forms;
     std::vector<QSizeF> m_pageSizes;
+    std::vector<std::vector<TextBoxEntry>> m_textBoxes;
+    std::vector<char> m_textBoxesLoaded;
+    std::vector<Markup> m_markups;
     QString m_path;
     QString m_pendingPath;
     QString m_passwordError;
@@ -112,5 +146,6 @@ private:
     int m_currentPage = 0;
     int m_generation = 0;
     int m_formsRevision = 0;
+    int m_markupRevision = 0;
     bool m_dirty = false;
 };
