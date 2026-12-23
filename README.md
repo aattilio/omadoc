@@ -6,6 +6,14 @@ Omadoc is Omarchy's C++ and Qt Quick PDF reader. It opens PDFs, prompts for pass
 
 Omadoc uses Poppler's Qt 6 interface. XFA forms are not supported by Poppler; Omadoc leaves those documents readable but does not offer form editing for them.
 
-Build it from the monorepo root with `cmake -S . -B build/omadoc -DOMARCHY_APP=omadoc`, then `cmake --build build/omadoc`. It follows the active Omarchy theme and language.
+Build and test from this repository's root:
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel 2
+ctest --test-dir build --output-on-failure
+```
+
+It follows the active Omarchy theme and language.
 
 The Poppler Qt 6 interface is licensed under GPL-2.0-or-later. The theme and translation files copied from other Omarchy apps retain their MIT attribution in the source files.
